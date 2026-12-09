@@ -64,7 +64,7 @@ textarea{min-height:90px;resize:vertical}
 </style>
 </head>
 <body>
-<section id="auth" class="hide">
+<section id="auth">
  <span class="logo">لقطة</span>
  <div class="mu">شارك لحظاتك مع أصحابك</div>
  <form id="af">
@@ -90,11 +90,14 @@ textarea{min-height:90px;resize:vertical}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-const sb=supabase.createClient("https://zrzonnlbspwuvleufnpf.supabase.co","sb_publishable_kgMwr9WbSaKlboFAT9iRWg_Qw5xJSZN");
+if(!window.supabase){
+ document.getElementById("aerr").textContent="تعذّر تحميل مكتبة الاتصال. تأكد من الإنترنت أو شغّل VPN.";
+}
+const sb=window.supabase?supabase.createClient("https://zrzonnlbspwuvleufnpf.supabase.co","sb_publishable_kgMwr9WbSaKlboFAT9iRWg_Qw5xJSZN"):null;
 const G=["linear-gradient(135deg,#f6d365,#fda085)","linear-gradient(135deg,#43c6ac,#5fa8f0)","linear-gradient(135deg,#a18cd1,#fbc2eb)","linear-gradient(135deg,#ff6a88,#ff99ac)","linear-gradient(135deg,#667eea,#764ba2)","linear-gradient(135deg,#11998e,#38ef7d)"];
 const I={h:'<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>',c:'<svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>'};
 const $=s=>document.querySelector(s);
-const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"'"}[c]));
 const col=id=>"hsl("+([...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%360)+" 55% 45%)";
 const av=(id,n,c)=>`<span class="av ${c||""}" style="background:${col(id)}">${esc((n||"؟").trim().charAt(0))}</span>`;
 const ago=t=>{const m=Math.floor((Date.now()-new Date(t))/6e4);return m<1?"الآن":m<60?"قبل "+m+" د":m<1440?"قبل "+Math.floor(m/60)+" س":"قبل "+Math.floor(m/1440)+" يوم"};
@@ -109,159 +112,6 @@ $("#sh").onclick=e=>{if(e.target.id=="sh")hideSh()};
 /* ---------- Auth ---------- */
 function authMode(m){mode=m;const up=m=="up";$("#an").classList.toggle("hide",!up);$("#ab").textContent=up?"أنشئ الحساب":"دخول";$("#at").textContent=up?"عندك حساب؟ سجّل دخولك":"ما عندك حساب؟ أنشئ حساباً";$("#ap").autocomplete=up?"new-password":"current-password";$("#aerr").textContent=""}
 $("#at").onclick=()=>authMode(mode=="in"?"up":"in");
-const errAr=m=>/Invalid login/i.test(m)?"الإيميل أو كلمة السر غلط":/already registered|already been registered/i.test(m)?"هالإيميل مسجّل من قبل":/at least 6|weak/i.test(m)?"كلمة السر لازم 6 أحرف على الأقل":/valid email|invalid.*email/i.test(m)?"اكتب إيميل صحيح":/rate limit/i.test(m)?"محاولات كثيرة، جرّب بعد شوي":"صار خطأ، جرّب مرة ثانية";
-$("#af").onsubmit=async e=>{
- e.preventDefault();const b=$("#ab"),err=$("#aerr");err.textContent="";b.disabled=true;
- const email=$("#ae").value.trim(),password=$("#ap").value;
- try{
-  if(mode=="up"){
-   const {data,error}=await sb.auth.signUp({email,password,options:{data:{name:$("#an").value.trim()}}});
-   if(error)throw error;
-   if(!data.session)err.textContent="تم إنشاء الحساب. افتح الإيميل وأكّد حسابك، وبعدها سجّل دخولك.";
-  }else{
-   const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;
-  }
- }catch(x){err.textContent=errAr(x.message||"")}
- b.disabled=false;
-};
+const errAr=m=>/Failed to fetch|NetworkError|Load failed/i.test(m)?"تعذّر الوصول للخادم (قد يكون محجوباً على شبكتك، جرّب تشغيل VPN)":/Invalid login/i.test(m)?"الإيميل أو كلمة السر غلط":/already registered|already been registered/i.test(m)?"هالإيميل مسجّل من قبل":/at least 6|weak/i.test(m)?"كلمة السر لازم 6 أحرف على الأقل":/valid email|invalid.*email/i.test(m)?"اكتب إيميل صحيح":/rate limit/i.test(m)?"محاولات كثيرة، جرّب بعد شوي":"صار خطأ: "+m;
 
-/* ---------- Session ---------- */
-sb.auth.onAuthStateChange((ev,s)=>{
- const u=s&&s.user;if((u&&u.id)===(me&&me.id))return;
- setTimeout(()=>start(u||null),0);
-});
-sb.auth.getSession().then(({data})=>start(data.session?data.session.user:null));
-let started=false;
-async function start(u){
- if(started&&(u&&u.id)===(me&&me.id))return;started=true;me=u;
- $("#auth").classList.toggle("hide",!!u);$("#app").classList.toggle("hide",!u);
- if(!u){posts=[];prof=null;return authMode("in")}
- const {data}=await sb.from("profiles").select("*").eq("id",u.id).single();prof=data;
- await loadFeed();
- sb.channel("live").on("postgres_changes",{event:"*",schema:"public"},()=>{clearTimeout(timer);timer=setTimeout(loadFeed,400)}).subscribe();
-}
-
-/* ---------- Feed ---------- */
-async function loadFeed(){
- const {data,error}=await sb.from("feed").select("*").order("created_at",{ascending:false}).limit(50);
- if(error){$("#main").innerHTML='<div class="msg">تعذّر تحميل المنشورات. حدّث الصفحة.</div>';return}
- posts=data||[];render();
-}
-function render(){
- $("#n-home").classList.toggle("on",tab=="home");$("#n-me").classList.toggle("on",tab=="me");
- if(tab=="me")return $("#main").innerHTML=profile();
- if(!posts.length)return $("#main").innerHTML='<div class="msg">ما في منشورات بعد.<br>كن أول من ينشر.<button class="btn" id="first">انشر الآن</button></div>';
- $("#main").innerHTML=posts.map(card).join("");
-}
-const body=p=>`<div class="im" style="background:${p.image_path?"#222":G[p.bg||0]}">${p.image_path?`<img src="${esc(imgUrl(p.image_path))}" alt="" loading="lazy">`:esc(p.caption)}</div>`;
-function card(p){
- return `<article class="post" data-id="${esc(p.id)}"><div class="ph">${av(p.user_id,p.display_name)}<div><b>${esc(p.display_name)}</b><small>${ago(p.created_at)}</small></div><button class="mn" data-mn aria-label="خيارات">⋯</button></div>
-<div class="im-w" data-dbl style="position:relative">${body(p)}<svg class="hh" viewBox="0 0 24 24" style="top:calc(50% - 48px);left:calc(50% - 48px)"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg></div>
-<div class="ac"><button class="lk ${p.liked_by_me?"on":""}" data-lk aria-label="إعجاب">${I.h}<span>${Number(p.like_count)}</span></button><button data-cm aria-label="تعليقات">${I.c}<span>${Number(p.comment_count)}</span></button></div>
-<div class="cp">${p.image_path&&p.caption?`<p><b>${esc(p.display_name)}</b> ${esc(p.caption)}</p>`:""}</div></article>`;
-}
-function profile(){
- const my=posts.filter(p=>p.user_id==me.id),got=my.reduce((n,p)=>n+Number(p.like_count),0),nm=(prof&&prof.display_name)||"";
- return `<div class="pr">${av(me.id,nm)}<b style="font-size:20px">${esc(nm)}</b><div class="mu" dir="ltr">${esc(me.email)}</div>
-<div class="stt"><div><b>${my.length}</b><span class="mu">منشور</span></div><div><b>${got}</b><span class="mu">إعجاب</span></div></div></div>
-${my.length?`<div class="gr">${my.map(p=>`<div data-open="${esc(p.id)}">${body(p)}</div>`).join("")}</div>`:'<div class="msg" style="padding:10px">ما نشرت شي بعد.</div>'}
-<button class="btn g" id="rn">تعديل الاسم</button><button class="btn g" id="lo">تسجيل الخروج</button><button class="btn r" id="da">حذف حسابي</button>`;
-}
-
-/* ---------- Actions ---------- */
-$("#main").addEventListener("click",async e=>{
- const t=e.target;
- if(t.closest("#first"))return compose();
- if(t.closest("#rn"))return rename();
- if(t.closest("#lo"))return sb.auth.signOut();
- if(t.closest("#da"))return delAcc();
- const o=t.closest("[data-open]");if(o){tab="home";render();const el=document.querySelector(`[data-id="${o.dataset.open}"]`);el&&el.scrollIntoView();return}
- const a=t.closest(".post");if(!a)return;const id=a.dataset.id;
- if(t.closest("[data-lk]"))toggleLike(id);
- else if(t.closest("[data-cm]"))comments(id);
- else if(t.closest("[data-mn]"))menu(id);
-});
-let last=0;
-$("#main").addEventListener("pointerup",e=>{
- const d=e.target.closest("[data-dbl]");if(!d)return;
- const n=Date.now();
- if(n-last<320){const id=d.closest(".post").dataset.id,h=d.querySelector(".hh");h.classList.remove("go");void h.getBoundingClientRect();h.classList.add("go");const p=posts.find(x=>x.id==id);if(p&&!p.liked_by_me)toggleLike(id)}
- last=n;
-});
-async function toggleLike(id){
- const p=posts.find(x=>x.id==id);if(!p)return;const was=p.liked_by_me;
- p.liked_by_me=!was;p.like_count=Number(p.like_count)+(was?-1:1);render();
- const r=was?await sb.from("likes").delete().eq("post_id",id).eq("user_id",me.id):await sb.from("likes").insert({post_id:id,user_id:me.id});
- if(r.error){p.liked_by_me=was;p.like_count=Number(p.like_count)+(was?1:-1);render();toast("تعذّر تنفيذ الإعجاب")}
-}
-async function comments(id){
- const {data}=await sb.from("comments").select("id,body,created_at,user_id,profiles(display_name)").eq("post_id",id).order("created_at");
- const l=data||[];
- sh(`<h2>التعليقات</h2>${l.length?l.map(c=>`<div class="cm">${av(c.user_id,c.profiles&&c.profiles.display_name)}<div><b>${esc(c.profiles&&c.profiles.display_name)}</b> ${esc(c.body)}</div></div>`).join(""):'<p class="mu">ما في تعليقات. ابدأ النقاش.</p>'}
- <div class="ci"><input id="ct" maxlength="300" placeholder="اكتب تعليقاً" aria-label="تعليق"><button id="cs">نشر</button></div>`);
- const send=async()=>{const b=$("#ct").value.trim();if(!b)return;$("#cs").disabled=true;
-  const {error}=await sb.from("comments").insert({post_id:id,user_id:me.id,body:b});
-  if(error){toast("تعذّر نشر التعليق");$("#cs").disabled=false}else comments(id)};
- $("#cs").onclick=send;$("#ct").onkeydown=e=>{if(e.key=="Enter")send()};
-}
-function menu(id){
- const p=posts.find(x=>x.id==id);if(!p)return;
- if(p.user_id==me.id)return sh(`<h2>منشورك</h2><button class="btn r" id="dp">حذف المنشور</button><button class="btn g" onclick="hideSh()">إلغاء</button>`),$("#dp").onclick=async()=>{
-  const {error}=await sb.from("posts").delete().eq("id",id);
-  if(error)return toast("تعذّر الحذف");
-  if(p.image_path)sb.storage.from("posts").remove([p.image_path]);
-  hideSh();loadFeed();toast("تم حذف المنشور")};
- sh(`<h2>إبلاغ أو حظر</h2><p class="mu" style="margin-top:0">سبب الإبلاغ:</p>
- ${["محتوى مسيء","رسائل مزعجة (سبام)","محتوى غير لائق","سبب آخر"].map(r=>`<button class="btn g" data-r="${r}">${r}</button>`).join("")}
- <button class="btn r" id="bl">حظر ${esc(p.display_name)}</button><button class="btn g" onclick="hideSh()">إلغاء</button>`);
- $("#cd").onclick=async e=>{
-  const r=e.target.closest("[data-r]");
-  if(r){const {error}=await sb.from("reports").insert({reporter_id:me.id,post_id:id,reason:r.dataset.r});hideSh();toast(error?"تعذّر الإرسال":"وصل بلاغك، شكراً")}
-  if(e.target.closest("#bl")){const {error}=await sb.from("blocks").insert({blocker_id:me.id,blocked_id:p.user_id});hideSh();toast(error?"تعذّر الحظر":"تم الحظر");loadFeed()}
- };
-}
-function rename(){
- sh(`<h2>تعديل الاسم</h2><input id="rv" maxlength="50" value="${esc(prof&&prof.display_name)}"><button class="btn" id="rs">حفظ</button><button class="btn g" onclick="hideSh()">إلغاء</button>`);
- $("#rs").onclick=async()=>{const v=$("#rv").value.trim();if(!v)return;
-  const {error}=await sb.from("profiles").update({display_name:v}).eq("id",me.id);
-  if(error)return toast("تعذّر الحفظ");prof.display_name=v;hideSh();loadFeed()};
-}
-function delAcc(){
- sh(`<h2>حذف الحساب</h2><p>رح يُحذف حسابك وكل منشوراتك وتعليقاتك، وما بتقدر ترجّعهم.</p><button class="btn r" id="dy">نعم، احذف حسابي</button><button class="btn g" onclick="hideSh()">إلغاء</button>`);
- $("#dy").onclick=async()=>{
-  const {error}=await sb.rpc("delete_my_account");
-  if(error)return toast("تعذّر حذف الحساب");
-  hideSh();await sb.auth.signOut();toast("تم حذف حسابك")};
-}
-function compose(){
- draft={g:0,blob:null};
- sh(`<h2>منشور جديد</h2><div id="pvw"></div><textarea id="tx" maxlength="500" placeholder="شو يدور ببالك؟"></textarea>
- <div class="pk" id="pk">${G.map((g,i)=>`<button class="sw ${i==0?"on":""}" data-g="${i}" style="background:${g}" aria-label="لون ${i+1}"></button>`).join("")}<label class="pill">إضافة صورة<input id="fi" type="file" accept="image/*" hidden></label></div>
- <button class="btn" id="pb">انشر</button><button class="btn g" onclick="hideSh()">إلغاء</button>`);
- $("#pk").onclick=e=>{const b=e.target.closest("[data-g]");if(!b)return;draft.g=+b.dataset.g;document.querySelectorAll(".sw").forEach(s=>s.classList.toggle("on",s==b))};
- $("#fi").onchange=async()=>{
-  const f=$("#fi").files[0];if(!f)return;
-  try{
-   const bm=await createImageBitmap(f),s=Math.min(1,1080/Math.max(bm.width,bm.height)),c=document.createElement("canvas");
-   c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
-   draft.blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
-   $("#pvw").innerHTML=`<img class="pv" alt="" src="${c.toDataURL("image/jpeg",.5)}">`;
-  }catch(x){toast("تعذّر قراءة الصورة")}
- };
- $("#pb").onclick=async()=>{
-  const t=$("#tx").value.trim();
-  if(!t&&!draft.blob){$("#tx").placeholder="اكتب شي أو أضف صورة";$("#tx").focus();return}
-  const b=$("#pb");b.disabled=true;b.textContent="جاري النشر…";
-  let path=null;
-  if(draft.blob){
-   path=me.id+"/"+Date.now()+".jpg";
-   const u=await sb.storage.from("posts").upload(path,draft.blob,{contentType:"image/jpeg"});
-   if(u.error){b.disabled=false;b.textContent="تعذّر رفع الصورة، جرّب مرة ثانية";return}
-  }
-  const {error}=await sb.from("posts").insert({user_id:me.id,caption:t||null,image_path:path,bg:draft.g});
-  if(error){b.disabled=false;b.textContent="تعذّر النشر، جرّب مرة ثانية";return}
-  hideSh();tab="home";await loadFeed();scrollTo({top:0,behavior:"smooth"});
- };
-}
-$("#n-home").onclick=()=>{tab="home";render();scrollTo({top:0,behavior:"smooth"})};
-$("#n-me").onclic
+ 
