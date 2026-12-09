@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>لقطة</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;background:#0d0c11;color:#fff;font-family:system-ui,sans-serif}
+.hide{display:none!important}
+.box{max-width:400px;margin:0 auto;padding:20px}
+.logo{font-size:42px;font-weight:800;color:#d6249f;text-align:center;margin:20px 0}
+input,textarea{width:100%;padding:12px;margin:8px 0;border-radius:12px;border:1px solid #333;background:#1a1822;color:#fff;box-sizing:border-box;font-size:16px}
+.btn{width:100%;padding:14px;background:#d6249f;color:#fff;border:0;border-radius:12px;font-size:16px;font-weight:700;margin-top:10px}
+.lnk{color:#ff6a88;text-align:center;display:block;margin-top:15px;padding:10px;font-weight:700;background:none;border:0;width:100%;font-size:15px}
+.post{background:#17151d;border-radius:16px;padding:15px;margin-bottom:15px;border:1px solid #2a2733}
+.im{padding:30px 15px;border-radius:12px;text-align:center;font-size:22px;font-weight:700;margin:10px 0;background:linear-gradient(135deg,#667eea,#764ba2)}
+.im img{max-width:100%;border-radius:10px}
+nav{position:fixed;bottom:0;inset-inline:0;background:#17151d;display:flex;justify-content:space-around;padding:12px;border-top:1px solid #333}
+nav button{background:none;border:0;color:#fff;font-size:16px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="auth" class="box">
+ <div class="logo">لقطة</div>
+ <input id="an" class="hide" placeholder="اسمك">
+ <input id="ae" type="email" placeholder="الإيميل" dir="ltr">
+ <input id="ap" type="password" placeholder="كلمة السر (6 أحرف)" dir="ltr">
+ <p id="err" style="color:#ff5252;text-align:center"></p>
+ <button class="btn" id="ab" onclick="auth()">دخول</button>
+ <button class="lnk" id="at" onclick="sw()">ما عندك حساب؟ أنشئ حساباً</button>
+</div>
+
+<div id="app" class="box hide" style="padding-bottom:80px">
+ <div class="logo" style="font-size:28px;text-align:right">لقطة</div>
+ <div id="feed"></div>
+ <div id="newBox" class="hide">
+  <textarea id="cap" placeholder="اكتب منشورك هنا..."></textarea>
+  <input type="file" id="imgInp" accept="image/*">
+  <button class="btn" onclick="pub()">نشر الآن</button>
+ </div>
+ <div id="meBox" class="hide" style="text-align:center">
+  <h2 id="myName"></h2>
+  <input id="editN" placeholder="تعديل الاسم">
+  <button class="btn" onclick="saveN()">حفظ الاسم</button>
+  <button class="btn" style="background:#c62828" onclick="out()">تسجيل الخروج</button>
+ </div>
+</div>
+
+<nav id="nav" class="hide">
+ <button onclick="tab('feed')">🏠 الرئيسية</button>
+ <button onclick="tab('newBox')" style="color:#d6249f">➕ نشر</button>
+ <button onclick="tab('meBox')">👤 حسابي</button>
+</nav>
+
+<script>
+let up=false,users=JSON.parse(localStorage.getItem("u")||"[]"),me=JSON.parse(localStorage.getItem("me")||"null");
+let posts=JSON.parse(localStorage.getItem("p")||'[{"name":"لقطة","txt":"أهلاً بك في تطبيقك الجديد!","likes":0}]');
+
+function sw(){
+ up=!up;
+ document.getElementById("an").classList.toggle("hide",!up);
+ document.getElementById("ab").textContent=up?"أنشئ الحساب":"دخول";
+ document.getElementById("at").textContent=up?"عندك حساب؟ ادخل":"ما عندك حساب؟ أنشئ حساباً";
+ document.getElementById("err").textContent="";
+}
+
+function auth(){
+ let e=document.getElementById("ae").value.trim(),p=document.getElementById("ap").value,n=document.getElementById("an").value.trim(),err=document.getElementById("err");
+ if(!e||p.length<6){err.textContent="أدخل إيميلاً صحيحاً وكلمة سر 6 أحرف";return}
+ if(up){
+  if(!n){err.textContent="اكتب اسمك";return}
+  me={name:n,email:e,pass:p};users.push(me);
+  localStorage.setItem("u",JSON.stringify(users));localStorage.setItem("me",JSON.stringify(me));
+  start();
+ }else{
+  let f=users.find(x=>x.email==e&&x.pass==p);
+  if(!f){err.textContent="الحساب غير موجود، اضغط على أنشئ حساباً بالأسفل";return}
+  me=f;localStorage.setItem("me",JSON.stringify(me));start();
+ }
+}
+
+function start(){
+ document.getElementById("auth").classList.add("hide");
+ document.getElementById("app").classList.remove("hide");
+ document.getElementById("nav").classList.remove("hide");
+ document.getElementById("myName").textContent=me.name;
+ tab("feed");
+}
+
+function tab(t){
+ ["feed","newBox","meBox"].forEach(x=>document.getElementById(x).classList.add("hide"));
+ document.getElementById(t).classList.remove("hide");
+ if(t=="feed")render();
+}
+
+function render(){
+ document.getElementById("feed").innerHTML=posts.map((x,i)=>`<div class="post"><b>${x.name}</b><div class="im">${x.img?`<img src="${x.img}">`:""}<div>${x.txt||""}</div></div><button onclick="like(${i})" style="background:none;border:0;color:#ff5252;font-size:18px">❤️ ${x.likes||0}</button></div>`).join("");
+}
+
+function like(i){posts[i].likes=(posts[i].likes||0)+1;localStorage.setItem("p",JSON.stringify(posts));render()}
+
+function pub(){
+ let txt=document.getElementById("cap").value.trim(),f=document.getElementById("imgInp").files[0];
+ if(!txt&&!f)return;
+ if(f){
+  let r=new FileReader();
+  r.onload=e=>{posts.unshift({name:me.name,txt,img:e.target.result,likes:0});saveP()};
+  r.readAsDataURL(f);
+ }else{posts.unshift({name:me.name,txt,likes:0});saveP()}
+}
+function saveP(){localStorage.setItem("p",JSON.stringify(posts));document.getElementById("cap").value="";tab("feed")}
+function saveN(){let n=document.getElementById("editN").value.trim();if(!n)return;me.name=n;localStorage.setItem("me",JSON.stringify(me));document.getElementById("myName").textContent=n;alert("تم حفظ الاسم")}
+function out(){localStorage.removeItem("me");location.reload()}
+if(me)start();
+</script>
+</body>
+</html>
